@@ -80,22 +80,27 @@ class RoleAndPermissionSeeder extends Seeder
      */
     private function findOrCreateRole(string $name, array $legacyNames): Role
     {
-        $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+        $roles = Role::where('guard_name', 'web')->get();
+        $role = $roles->first(fn (Role $existing): bool => $existing->name === $name);
 
         foreach ($legacyNames as $legacyName) {
-            $legacyRole = Role::where('name', $legacyName)
-                ->where('guard_name', 'web')
-                ->first();
+            $legacyRole = $roles->first(fn (Role $existing): bool => $existing->name === $legacyName);
 
             if ($legacyRole && $legacyRole->isNot($role)) {
-                foreach ($legacyRole->users as $user) {
-                    $user->assignRole($role);
-                }
+                if ($role) {
+                    foreach ($legacyRole->users as $user) {
+                        $user->assignRole($role);
+                    }
 
-                $legacyRole->delete();
+                    $legacyRole->delete();
+                } else {
+                    $legacyRole->name = $name;
+                    $legacyRole->save();
+                    $role = $legacyRole;
+                }
             }
         }
 
-        return $role;
+        return $role ?? Role::create(['name' => $name, 'guard_name' => 'web']);
     }
 }

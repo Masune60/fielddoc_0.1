@@ -115,6 +115,18 @@ class RoleAccessControlTest extends TestCase
         ]);
     }
 
+    public function test_role_seeder_renames_legacy_worker_role_case_sensitively(): void
+    {
+        $workerRole = $this->worker->roles()->firstOrFail();
+        $workerRole->update(['name' => 'Worker']);
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->seed(RoleAndPermissionSeeder::class);
+
+        $this->assertSame('worker', $this->worker->fresh()->roles()->firstOrFail()->name);
+        $this->assertTrue($this->worker->fresh()->hasRole('worker'));
+    }
+
     public function test_supervisor_can_manage_pks_assign_workers_lock_stages_and_verify_photos(): void
     {
         $this->actingAs($this->supervisor);
