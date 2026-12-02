@@ -100,6 +100,23 @@ class WorkerMobileApiTest extends TestCase
             ->assertExactJson(['message' => 'Email atau password salah.']);
     }
 
+    public function test_api_login_returns_json_errors_without_an_accept_header(): void
+    {
+        $this->post('/api/login', [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['email', 'password']);
+
+        $this->post('/api/login', [
+            'email' => 'worker@fielddoc.test',
+            'password' => 'wrong-password',
+        ])->assertUnauthorized()
+            ->assertExactJson(['message' => 'Email atau password salah.']);
+
+        $this->get('/api/pk')
+            ->assertUnauthorized()
+            ->assertJson(['message' => 'Unauthenticated.']);
+    }
+
     public function test_worker_pk_list_contains_only_assigned_active_pks(): void
     {
         $completedPk = Pk::create([
