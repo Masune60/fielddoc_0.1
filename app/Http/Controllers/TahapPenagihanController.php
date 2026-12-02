@@ -66,4 +66,17 @@ class TahapPenagihanController extends Controller
         $tahap->delete();
         return redirect()->route('tahap.index')->with('success', 'Tahap Penagihan berhasil dihapus.');
     }
+
+    public function lock(Request $request, TahapPenagihan $tahap)
+    {
+        $data = $request->validate([
+            'is_locked' => ['required', 'boolean'],
+        ]);
+
+        $tahap->update(['is_locked' => $data['is_locked']]);
+
+        $status = $tahap->is_locked ? 'dikunci' : 'dibuka';
+
+        return redirect()->back()->with('success', "Tahap Penagihan berhasil {$status}.");
+    }
 }

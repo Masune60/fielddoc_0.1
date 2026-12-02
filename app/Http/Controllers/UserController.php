@@ -87,10 +87,10 @@ class UserController extends Controller
     private function mapRoleToSpatieRole(string $role): string
     {
         return match ($role) {
-            'ADMIN' => 'Admin Penagihan',
-            'SUPERVISOR' => 'Supervisor',
-            'WORKER' => 'Worker',
-            default => 'Worker',
+            'ADMIN' => 'admin',
+            'SUPERVISOR' => 'supervisor',
+            'WORKER' => 'worker',
+            default => 'worker',
         };
     }
 }

@@ -52,7 +52,7 @@ class RegisteredUserController extends Controller
             'password' => Hash::make($validated['password']),
             'role' => 'WORKER',
         ]);
-        $user->assignRole('Worker');
+        $user->assignRole('worker');
 
         event(new Registered($user));
 

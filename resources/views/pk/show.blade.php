@@ -26,6 +26,7 @@
                     </section>
 
                     @can('upload foto')
+                        @if (!auth()->user()->hasRole('worker') || !($pk->tahapPenagihan?->is_locked ?? false))
                         <section class="detail-card">
                             <div class="detail-card-heading">
                                 <div><span class="detail-eyebrow">DOKUMENTASI</span><h3>Upload Foto Dokumentasi Lapangan</h3></div>
@@ -36,8 +37,10 @@
                                 <button type="submit" class="app-action-button">Unggah foto</button>
                             </form>
                         </section>
+                        @endif
                     @endcan
 
+                    @can('view foto')
                     <section class="detail-card">
                         <div class="detail-card-heading">
                             <div><span class="detail-eyebrow">GALERI</span><h3>Dokumentasi pelaksanaan</h3></div>
@@ -55,8 +58,20 @@
                                         <div class="photo-caption">
                                             <strong title="{{ $foto->uploader->nama_lengkap ?? 'Uploader' }}">{{ $foto->uploader->nama_lengkap ?? 'System' }}</strong>
                                             <span>{{ $foto->created_at ? $foto->created_at->format('d/m/Y H:i') : '-' }}</span>
+                                            <span>Status: {{ $foto->status_verifikasi }}</span>
+                                            @can('verify foto')
+                                                <form action="{{ route('foto.verify', $foto) }}" method="POST" class="flex items-center gap-2">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <select name="status_verifikasi" aria-label="Status verifikasi foto">
+                                                        <option value="VALID" {{ $foto->status_verifikasi === 'VALID' ? 'selected' : '' }}>Valid</option>
+                                                        <option value="INVALID" {{ $foto->status_verifikasi === 'INVALID' ? 'selected' : '' }}>Tidak valid</option>
+                                                    </select>
+                                                    <button type="submit" class="photo-delete-button">Verifikasi</button>
+                                                </form>
+                                            @endcan
                                             @can('delete foto')
-                                                @if (auth()->user()->hasAnyRole(['Admin Penagihan', 'Supervisor']) || $foto->uploader_id === auth()->id())
+                                                @if (auth()->user()->hasRole('admin') || (auth()->user()->hasRole('worker') && $foto->uploader_id === auth()->id() && $pk->worker_id === auth()->id() && !($pk->tahapPenagihan?->is_locked ?? false)))
                                                     <form action="{{ route('foto.destroy', $foto) }}" method="POST" onsubmit="return confirm('Hapus foto ini?')">
                                                         @csrf
                                                         @method('DELETE')
@@ -70,6 +85,7 @@
                             </div>
                         @endif
                     </section>
+                    @endcan
                 </div>
 
                 <aside class="detail-card status-tracking-card">

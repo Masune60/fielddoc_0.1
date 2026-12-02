@@ -11,36 +11,36 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         $admin = User::updateOrCreate(
-            ['email' => 'admin@diancahayaprima.com'],
+            ['email' => 'admin@fielddoc.test'],
             [
-                'username' => 'admin_dcp',
-                'nama_lengkap' => 'Admin Penagihan',
-                'password' => Hash::make('password123'),
+                'username' => 'admin',
+                'nama_lengkap' => 'Admin FieldDoc',
+                'password' => Hash::make('password'),
                 'role' => 'ADMIN',
             ]
         );
-        $admin->syncRoles(['Admin Penagihan']);
+        $admin->syncRoles(['admin']);
 
         $supervisor = User::updateOrCreate(
-            ['email' => 'spv@diancahayaprima.com'],
+            ['email' => 'supervisor@fielddoc.test'],
             [
-                'username' => 'spv_dcp',
-                'nama_lengkap' => 'Supervisor Lapangan',
-                'password' => Hash::make('password123'),
+                'username' => 'supervisor',
+                'nama_lengkap' => 'Supervisor FieldDoc',
+                'password' => Hash::make('password'),
                 'role' => 'SUPERVISOR',
             ]
         );
-        $supervisor->syncRoles(['Supervisor']);
+        $supervisor->syncRoles(['supervisor']);
 
         $worker = User::updateOrCreate(
-            ['email' => 'worker@diancahayaprima.com'],
+            ['email' => 'worker@fielddoc.test'],
             [
-                'username' => 'worker_dcp',
-                'nama_lengkap' => 'Worker Lapangan',
-                'password' => Hash::make('password123'),
+                'username' => 'worker',
+                'nama_lengkap' => 'Worker FieldDoc',
+                'password' => Hash::make('password'),
                 'role' => 'WORKER',
             ]
         );
-        $worker->syncRoles(['Worker']);
+        $worker->syncRoles(['worker']);
     }
 }

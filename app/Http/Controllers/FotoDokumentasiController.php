@@ -4,14 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Models\FotoDokumentasi;
 use App\Models\Pk;
+use App\Services\FotoExifReader;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 class FotoDokumentasiController extends Controller
 {
+    public function __construct(private FotoExifReader $exifReader)
+    {
+    }
+
     public function show(FotoDokumentasi $foto)
     {
+        $user = request()->user();
+        if ($user->hasRole('worker') && $foto->pk->worker_id !== $user->id) {
+            abort(404);
+        }
+
         if (!Storage::disk('public')->exists($foto->file_path_url)) {
             abort(404);
         }
@@ -26,31 +35,34 @@ class FotoDokumentasiController extends Controller
 
     public function store(Request $request, Pk $pk)
     {
+        $user = $request->user();
+        if ($user->hasRole('worker') && $pk->worker_id !== $user->id) {
+            abort(404);
+        }
+        if ($user->hasRole('worker') && $pk->tahapPenagihan?->is_locked) {
+            abort(403, 'Tahap Penagihan sudah dikunci.');
+        }
+
         $request->validate([
             'foto' => 'required|image|mimes:jpeg,jpg,png|max:10240', // Maksimal 10MB
         ]);
 
         $file = $request->file('foto');
         $path = $file->store('foto_dokumentasi', 'public');
-        $fullPath = storage_path('app/public/' . $path);
-
-        // Ekstraksi Metadata GPS EXIF
-        list($latitude, $longitude, $timestamp) = $this->extractExifData($fullPath);
-
-        $statusVerifikasi = ($latitude && $longitude) ? 'VALID' : 'PENDING';
+        $metadata = $this->exifReader->read(Storage::disk('public')->path($path));
 
         FotoDokumentasi::create([
             'pk_id' => $pk->id,
-            'uploader_id' => Auth::id(),
+            'uploader_id' => $user->id,
             'file_path_url' => $path,
-            'latitude' => $latitude,
-            'longitude' => $longitude,
-            'timestamp_exif' => $timestamp,
-            'status_verifikasi' => $statusVerifikasi,
+            'latitude' => $metadata['latitude'],
+            'longitude' => $metadata['longitude'],
+            'timestamp_exif' => $metadata['timestamp_exif'],
+            'status_verifikasi' => 'PENDING',
         ]);
 
-        $msg = $statusVerifikasi === 'VALID' 
-            ? 'Foto ber-geotag berhasil diunggah dan terverifikasi!' 
+        $msg = ($metadata['latitude'] !== null && $metadata['longitude'] !== null)
+            ? 'Foto dengan koordinat GPS berhasil diunggah dan menunggu verifikasi.'
             : 'Foto berhasil diunggah, tetapi koordinat GPS tidak ditemukan dalam metadata foto.';
 
         return redirect()->back()->with('success', $msg);
@@ -58,11 +70,19 @@ class FotoDokumentasiController extends Controller
 
     public function destroy(Request $request, FotoDokumentasi $foto)
     {
-        if (
-            $foto->uploader_id !== $request->user()->id
-            && ! $request->user()->hasAnyRole(['Admin Penagihan', 'Supervisor'])
-        ) {
-            abort(403);
+        $user = $request->user();
+        if (! $user->hasRole('admin')) {
+            if (
+                ! $user->hasRole('worker')
+                || $foto->uploader_id !== $user->id
+                || $foto->pk->worker_id !== $user->id
+            ) {
+                abort(403);
+            }
+
+            if ($foto->pk->tahapPenagihan?->is_locked) {
+                abort(403, 'Tahap Penagihan sudah dikunci.');
+            }
         }
 
         if (Storage::disk('public')->exists($foto->file_path_url)) {
@@ -73,48 +93,15 @@ class FotoDokumentasiController extends Controller
         return redirect()->back()->with('success', 'Foto dokumentasi berhasil dihapus.');
     }
 
-    private function extractExifData($filePath)
+    public function verify(Request $request, FotoDokumentasi $foto)
     {
-        $lat = null;
-        $lng = null;
-        $timestamp = null;
+        $data = $request->validate([
+            'status_verifikasi' => ['required', 'in:VALID,INVALID'],
+        ]);
 
-        if (function_exists('exif_read_data')) {
-            $exif = @exif_read_data($filePath);
+        $foto->update($data);
 
-            if ($exif) {
-                if (isset($exif['DateTimeOriginal'])) {
-                    $timestamp = date('Y-m-d H:i:s', strtotime($exif['DateTimeOriginal']));
-                }
-
-                if (isset($exif['GPSLatitude']) && isset($exif['GPSLongitude'])) {
-                    $lat = $this->getGpsValue($exif['GPSLatitude'], $exif['GPSLatitudeRef'] ?? 'N');
-                    $lng = $this->getGpsValue($exif['GPSLongitude'], $exif['GPSLongitudeRef'] ?? 'E');
-                }
-            }
-        }
-
-        return [$lat, $lng, $timestamp];
+        return redirect()->back()->with('success', 'Status berkas berhasil diverifikasi.');
     }
 
-    private function getGpsValue($coordinate, $ref)
-    {
-        $degrees = count($coordinate) > 0 ? $this->evalRational($coordinate[0]) : 0;
-        $minutes = count($coordinate) > 1 ? $this->evalRational($coordinate[1]) : 0;
-        $seconds = count($coordinate) > 2 ? $this->evalRational($coordinate[2]) : 0;
-
-        $flip = ($ref === 'W' || $ref === 'S') ? -1 : 1;
-
-        return $flip * ($degrees + ($minutes / 60) + ($seconds / 3600));
-    }
-
-    private function evalRational($val)
-    {
-        if (is_numeric($val)) return (float)$val;
-        $parts = explode('/', $val);
-        if (count($parts) === 2 && $parts[1] != 0) {
-            return (float)$parts[0] / (float)$parts[1];
-        }
-        return 0;
-    }
 }

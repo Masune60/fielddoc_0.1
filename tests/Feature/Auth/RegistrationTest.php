@@ -36,7 +36,7 @@ class RegistrationTest extends TestCase
         $user = User::where('email', 'test@example.com')->firstOrFail();
         $this->assertSame('Test User', $user->nama_lengkap);
         $this->assertSame('WORKER', $user->role);
-        $this->assertTrue($user->hasRole('Worker'));
+        $this->assertTrue($user->hasRole('worker'));
         $this->assertFalse($user->can('manage profile'));
     }
 }

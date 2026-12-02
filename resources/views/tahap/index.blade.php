@@ -57,6 +57,16 @@
                                         <button type="submit" class="text-red-600 hover:text-red-900">Hapus</button>
                                     </form>
                                     @endcan
+                                    @can('lock tahap')
+                                    <form action="{{ route('tahap.lock', $tahap) }}" method="POST" class="inline-block">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="is_locked" value="{{ $tahap->is_locked ? 0 : 1 }}">
+                                        <button type="submit" class="{{ $tahap->is_locked ? 'text-green-600' : 'text-amber-600' }}">
+                                            {{ $tahap->is_locked ? 'Unlock' : 'Lock' }}
+                                        </button>
+                                    </form>
+                                    @endcan
                                 </td>
                             </tr>
                         @empty

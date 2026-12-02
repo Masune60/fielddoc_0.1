@@ -29,8 +29,8 @@ class DashboardTest extends TestCase
         $this->seed(RoleAndPermissionSeeder::class);
         $this->seed(UserSeeder::class);
 
-        $this->admin = User::where('email', 'admin@diancahayaprima.com')->firstOrFail();
-        $this->worker = User::where('email', 'worker@diancahayaprima.com')->firstOrFail();
+        $this->admin = User::where('email', 'admin@fielddoc.test')->firstOrFail();
+        $this->worker = User::where('email', 'worker@fielddoc.test')->firstOrFail();
 
         $khs = Khs::create([
             'nomor_khs' => 'KHS-DASHBOARD',
@@ -52,6 +52,7 @@ class DashboardTest extends TestCase
         ]);
         $inProgress = Pk::create([
             'tahap_id' => $draft->id,
+            'worker_id' => $this->worker->id,
             'nomor_pk' => 'PK-DASHBOARD-1',
             'nama_pekerjaan' => 'Pekerjaan berlangsung',
             'nilai_pekerjaan' => 15000000,
@@ -59,6 +60,7 @@ class DashboardTest extends TestCase
         ]);
         Pk::create([
             'tahap_id' => $paid->id,
+            'worker_id' => $this->worker->id,
             'nomor_pk' => 'PK-DASHBOARD-2',
             'nama_pekerjaan' => 'Pekerjaan selesai',
             'nilai_pekerjaan' => 8500000,

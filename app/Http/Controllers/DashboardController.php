@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\FotoDokumentasi;
 use App\Models\Pk;
 use App\Models\TahapPenagihan;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
@@ -18,9 +20,9 @@ class DashboardController extends Controller
         $canViewTahap = $user->can('view tahap');
         $canViewPhotos = $user->can('view pk details');
 
-        $pkCount = $canViewPk ? Pk::count() : null;
-        $inProgressCount = $canViewPk ? Pk::where('status_konstruksi', 'PROSES')->count() : null;
-        $completedCount = $canViewPk ? Pk::where('status_konstruksi', 'SELESAI_100')->count() : null;
+        $pkCount = $canViewPk ? $this->pksFor($user)->count() : null;
+        $inProgressCount = $canViewPk ? $this->pksFor($user)->where('status_konstruksi', 'PROSES')->count() : null;
+        $completedCount = $canViewPk ? $this->pksFor($user)->where('status_konstruksi', 'SELESAI_100')->count() : null;
         $stageCounts = $canViewTahap
             ? TahapPenagihan::query()
                 ->selectRaw('status_penagihan, COUNT(*) as total')
@@ -29,7 +31,7 @@ class DashboardController extends Controller
             : collect();
 
         $photoCounts = $canViewPhotos
-            ? FotoDokumentasi::query()
+            ? $this->photosFor($user)
                 ->selectRaw('status_verifikasi, COUNT(*) as total')
                 ->groupBy('status_verifikasi')
                 ->pluck('total', 'status_verifikasi')
@@ -41,7 +43,7 @@ class DashboardController extends Controller
         $recentActivity = collect();
 
         if ($canViewPk) {
-            $pks = Pk::query()->latest()->limit(8)->get();
+            $pks = $this->pksFor($user)->latest()->limit(8)->get();
             $recentActivity = $recentActivity->merge($pks->map(fn (Pk $pk) => [
                 'title' => $pk->nomor_pk,
                 'description' => $pk->nama_pekerjaan,
@@ -53,7 +55,8 @@ class DashboardController extends Controller
                 'icon' => 'briefcase',
             ]));
             $activityDates = $activityDates->merge(
-                Pk::whereBetween('created_at', [$startDate, $today->copy()->endOfDay()])
+                $this->pksFor($user)
+                    ->whereBetween('created_at', [$startDate, $today->copy()->endOfDay()])
                     ->pluck('created_at')
             );
         }
@@ -85,7 +88,7 @@ class DashboardController extends Controller
         }
 
         if ($canViewPhotos) {
-            $photos = FotoDokumentasi::query()->latest()->limit(8)->get();
+            $photos = $this->photosFor($user)->latest()->limit(8)->get();
             $recentActivity = $recentActivity->merge($photos->map(fn (FotoDokumentasi $photo) => [
                 'title' => 'Dokumentasi foto',
                 'description' => 'Unggahan untuk PK #' . $photo->pk_id,
@@ -105,7 +108,8 @@ class DashboardController extends Controller
                 'icon' => 'image',
             ]));
             $activityDates = $activityDates->merge(
-                FotoDokumentasi::whereBetween('created_at', [$startDate, $today->copy()->endOfDay()])
+                $this->photosFor($user)
+                    ->whereBetween('created_at', [$startDate, $today->copy()->endOfDay()])
                     ->pluck('created_at')
             );
         }
@@ -190,5 +194,23 @@ class DashboardController extends Controller
             'activeStages' => (int) ($stageCounts['DRAFT'] ?? 0) + (int) ($stageCounts['DIAJUKAN'] ?? 0),
             'pendingPhotos' => (int) ($photoCounts['PENDING'] ?? 0),
         ]);
+    }
+
+    private function pksFor(User $user): Builder
+    {
+        $query = Pk::query();
+
+        return $user->hasRole('worker')
+            ? $query->where('worker_id', $user->id)
+            : $query;
+    }
+
+    private function photosFor(User $user): Builder
+    {
+        $query = FotoDokumentasi::query();
+
+        return $user->hasRole('worker')
+            ? $query->whereHas('pk', fn (Builder $pks) => $pks->where('worker_id', $user->id))
+            : $query;
     }
 }

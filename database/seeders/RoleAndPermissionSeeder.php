@@ -2,79 +2,100 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class RoleAndPermissionSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
-        // Reset cached roles and permissions
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        // 1. Create Permissions
         $permissions = [
             'manage users',
             'manage profile',
             'view khs',
             'manage khs',
+            'view kr',
             'manage kr',
             'view tahap',
             'manage tahap',
+            'lock tahap',
             'create pk',
             'edit pk',
             'view pk',
             'view pk details',
+            'assign worker',
             'upload foto',
             'delete foto',
+            'view foto',
+            'verify foto',
             'export zip',
         ];
 
         foreach ($permissions as $permission) {
-            Permission::firstOrCreate(['name' => $permission]);
+            Permission::firstOrCreate([
+                'name' => $permission,
+                'guard_name' => 'web',
+            ]);
         }
 
-        // 2. Create Roles and Assign Permissions
-        // Role: Admin Penagihan (Architect)
-        // Gets all permissions automatically via Gate::before in AppServiceProvider,
-        // but we assign all permissions explicitly for consistency and auditability.
-        $adminRole = Role::firstOrCreate(['name' => 'Admin Penagihan']);
-        $adminRole->syncPermissions($permissions);
+        $admin = $this->findOrCreateRole('admin', ['Admin Penagihan']);
+        $admin->syncPermissions($permissions);
 
-        // Role: Supervisor (Pengawas / Verifikator)
-        // - Tidak bisa memodifikasi KHS (hanya view)
-        // - Hak penuh modifikasi modul KR dan PK (termasuk foto)
-        // - Bisa view Tahap & export ZIP
-        $supervisorRole = Role::firstOrCreate(['name' => 'Supervisor']);
-        $supervisorRole->syncPermissions([
-            'view khs',
-            'manage kr',
+        $supervisor = $this->findOrCreateRole('supervisor', ['Supervisor']);
+        $supervisor->syncPermissions([
             'manage profile',
+            'view khs',
+            'view kr',
             'view tahap',
+            'lock tahap',
             'create pk',
             'edit pk',
             'view pk',
             'view pk details',
-            'upload foto',
-            'delete foto',
-            'export zip',
+            'assign worker',
+            'view foto',
+            'verify foto',
         ]);
 
-        // Role: Worker (Petugas Lapangan / Vendor)
-        // - Hanya bisa melihat daftar/detail PK dan mengunggah foto untuk verifikasi
-        // - Dapat menghapus unggahan sendiri; tidak dapat memodifikasi data PK
-        $workerRole = Role::firstOrCreate(['name' => 'Worker']);
-        $workerRole->syncPermissions([
+        $worker = $this->findOrCreateRole('worker', ['Worker']);
+        $worker->syncPermissions([
             'view pk',
             'view pk details',
             'upload foto',
             'delete foto',
+            'view foto',
         ]);
 
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    /**
+     * Rename a previous role in place so existing user assignments keep working.
+     *
+     * @param  list<string>  $legacyNames
+     */
+    private function findOrCreateRole(string $name, array $legacyNames): Role
+    {
+        $role = Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+
+        foreach ($legacyNames as $legacyName) {
+            $legacyRole = Role::where('name', $legacyName)
+                ->where('guard_name', 'web')
+                ->first();
+
+            if ($legacyRole && $legacyRole->isNot($role)) {
+                foreach ($legacyRole->users as $user) {
+                    $user->assignRole($role);
+                }
+
+                $legacyRole->delete();
+            }
+        }
+
+        return $role;
     }
 }

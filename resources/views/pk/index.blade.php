@@ -64,11 +64,13 @@
                                     </form>
                                     @endcan
                                     @can('upload foto')
-                                    <form action="{{ route('foto.store', $pk) }}" method="POST" enctype="multipart/form-data" class="mt-2 flex flex-col items-end gap-1">
-                                        @csrf
-                                        <input type="file" name="foto" accept="image/jpeg,image/jpg,image/png" required class="block w-full text-xs text-gray-500">
-                                        <button type="submit" class="px-3 py-1 bg-indigo-600 text-white rounded text-xs font-medium hover:bg-indigo-700">Unggah Foto</button>
-                                    </form>
+                                        @if (!auth()->user()->hasRole('worker') || !($pk->tahapPenagihan?->is_locked ?? false))
+                                            <form action="{{ route('foto.store', $pk) }}" method="POST" enctype="multipart/form-data" class="mt-2 flex flex-col items-end gap-1">
+                                                @csrf
+                                                <input type="file" name="foto" accept="image/jpeg,image/jpg,image/png" required class="block w-full text-xs text-gray-500">
+                                                <button type="submit" class="px-3 py-1 bg-indigo-600 text-white rounded text-xs font-medium hover:bg-indigo-700">Unggah Foto</button>
+                                            </form>
+                                        @endif
                                     @endcan
                                 </td>
                             </tr>

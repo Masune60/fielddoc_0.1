@@ -59,7 +59,7 @@ class PasswordUpdateTest extends TestCase
     private function createSupervisor(): User
     {
         $user = User::factory()->create();
-        $user->assignRole('Supervisor');
+        $user->assignRole('supervisor');
 
         return $user;
     }

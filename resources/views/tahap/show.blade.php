@@ -5,6 +5,16 @@
             Detail Tahap: {{ $tahap->nomor_tahap }}
         </h2>
         <div class="flex gap-2">
+            @can('lock tahap')
+            <form action="{{ route('tahap.lock', $tahap) }}" method="POST">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="is_locked" value="{{ $tahap->is_locked ? 0 : 1 }}">
+                <button type="submit" class="px-4 py-2 {{ $tahap->is_locked ? 'bg-green-600' : 'bg-amber-600' }} text-white rounded-md text-sm font-medium hover:opacity-90">
+                    {{ $tahap->is_locked ? 'Unlock Tahap' : 'Lock Tahap' }}
+                </button>
+            </form>
+            @endcan
             @can('export zip')
             <a href="{{ route('tahap.export', $tahap) }}" class="px-4 py-2 bg-purple-600 text-white rounded-md text-sm font-medium hover:bg-purple-700">
                 📦 Export Paket ZIP Berstruktur
