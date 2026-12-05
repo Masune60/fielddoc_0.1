@@ -20,20 +20,6 @@
                         </select>
                     </div>
 
-                    @can('assign worker')
-                        <div>
-                            <x-input-label for="worker_id" value="Petugas Lapangan" />
-                            <select id="worker_id" name="worker_id" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm">
-                                <option value="">-- Belum ditugaskan --</option>
-                                @foreach ($workers as $worker)
-                                    <option value="{{ $worker->id }}" {{ old('worker_id') == $worker->id ? 'selected' : '' }}>
-                                        {{ $worker->nama_lengkap }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endcan
-
                     <div>
                         <x-input-label for="nomor_pk" value="Nomor PK / SPK" />
                         <x-text-input id="nomor_pk" class="block mt-1 w-full" type="text" name="nomor_pk" placeholder="" required />

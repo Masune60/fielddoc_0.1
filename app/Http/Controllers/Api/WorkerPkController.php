@@ -5,15 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Pk;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class WorkerPkController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(): JsonResponse
     {
         $pks = Pk::query()
-            ->where('worker_id', $request->user()->id)
             ->whereIn('status_konstruksi', ['PROSES', 'DALAM PROSES'])
             ->with('tahapPenagihan')
             ->withCount('fotoDokumentasis')
@@ -30,12 +28,8 @@ class WorkerPkController extends Controller
         return response()->json(['data' => $pks]);
     }
 
-    public function show(Request $request, Pk $pk): JsonResponse
+    public function show(Pk $pk): JsonResponse
     {
-        if ((int) $pk->worker_id !== (int) $request->user()->id) {
-            return response()->json(['message' => 'Akses ditolak.'], 403);
-        }
-
         $pk->load([
             'tahapPenagihan',
             'fotoDokumentasis' => fn (HasMany $query) => $query

@@ -117,7 +117,7 @@ class WorkerMobileApiTest extends TestCase
             ->assertJson(['message' => 'Unauthenticated.']);
     }
 
-    public function test_worker_pk_list_contains_only_assigned_active_pks(): void
+    public function test_worker_pk_list_contains_all_active_pks(): void
     {
         $completedPk = Pk::create([
             'tahap_id' => $this->tahap->id,
@@ -131,12 +131,14 @@ class WorkerMobileApiTest extends TestCase
         $response = $this->withToken($this->workerToken())->getJson('/api/pk');
 
         $response->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id', $this->pk->id)
-            ->assertJsonPath('data.0.status_konstruksi', 'DALAM PROSES')
-            ->assertJsonPath('data.0.fotos_count', 0)
-            ->assertJsonPath('data.0.is_locked', false)
-            ->assertJsonMissing(['id' => $this->otherPk->id])
+            ->assertJsonCount(2, 'data')
+            ->assertJsonFragment([
+                'id' => $this->pk->id,
+                'status_konstruksi' => 'DALAM PROSES',
+                'fotos_count' => 0,
+                'is_locked' => false,
+            ])
+            ->assertJsonFragment(['id' => $this->otherPk->id])
             ->assertJsonMissing(['id' => $completedPk->id]);
     }
 
@@ -151,7 +153,7 @@ class WorkerMobileApiTest extends TestCase
         $this->withToken($token)->getJson('/api/pk')->assertUnauthorized();
     }
 
-    public function test_pk_detail_returns_photos_in_upload_order_and_denies_other_workers_pks(): void
+    public function test_pk_detail_returns_photos_in_upload_order_for_any_worker(): void
     {
         $firstPhoto = $this->createPhoto($this->pk, $this->worker, 'foto/first.jpg', now()->subMinute());
         $secondPhoto = $this->createPhoto($this->pk, $this->worker, 'foto/second.jpg', now());
@@ -168,7 +170,8 @@ class WorkerMobileApiTest extends TestCase
 
         $this->withToken($this->workerToken())
             ->getJson('/api/pk/'.$this->otherPk->id)
-            ->assertForbidden();
+            ->assertOk()
+            ->assertJsonPath('id', $this->otherPk->id);
     }
 
     public function test_worker_can_upload_and_delete_photos_only_while_the_stage_is_unlocked(): void
@@ -196,10 +199,35 @@ class WorkerMobileApiTest extends TestCase
         Storage::disk('public')->assertMissing($photo->file_path_url);
         $this->assertDatabaseMissing('foto_dokumentasis', ['id' => $photo->id]);
 
+        $otherWorkerPhoto = $this->createPhoto($this->otherPk, $this->otherWorker, 'foto/other.jpg', now());
+        Storage::disk('public')->put($otherWorkerPhoto->file_path_url, 'image');
+        $this->withToken($token)->deleteJson('/api/fotos/'.$otherWorkerPhoto->id)
+            ->assertOk()
+            ->assertJson(['message' => 'Foto berhasil dihapus.']);
+
+        $this->withToken($token)->post('/api/pk/'.$this->otherPk->id.'/fotos', [
+            'foto' => UploadedFile::fake()->image('other-upload.jpg'),
+        ])->assertCreated();
+
+        $completedPk = Pk::create([
+            'tahap_id' => $this->tahap->id,
+            'worker_id' => $this->otherWorker->id,
+            'nomor_pk' => 'PK-API-COMPLETED-PHOTO',
+            'nama_pekerjaan' => 'Pekerjaan Selesai',
+            'nilai_pekerjaan' => 1000,
+            'status_konstruksi' => 'SELESAI_100',
+        ]);
+        $completedPhoto = $this->createPhoto($completedPk, $this->otherWorker, 'foto/completed.jpg', now());
+        Storage::disk('public')->put($completedPhoto->file_path_url, 'image');
+        $this->withToken($token)->post('/api/pk/'.$completedPk->id.'/fotos', [
+            'foto' => UploadedFile::fake()->image('completed-upload.jpg'),
+        ])->assertForbidden();
+        $this->withToken($token)->deleteJson('/api/fotos/'.$completedPhoto->id)->assertForbidden();
+
         $lockedPhoto = $this->createPhoto($this->pk, $this->worker, 'foto/locked.jpg', now());
         Storage::disk('public')->put($lockedPhoto->file_path_url, 'image');
         $this->tahap->update(['is_locked' => true]);
-        $lockedMessage = 'Tahap penagihan sudah dikunci, foto tidak dapat diubah.';
+        $lockedMessage = 'Foto tidak dapat diubah karena PK selesai atau tahap penagihan dikunci.';
 
         $this->withToken($token)->post('/api/pk/'.$this->pk->id.'/fotos', [
             'foto' => UploadedFile::fake()->image('locked-upload.jpg'),
@@ -210,12 +238,6 @@ class WorkerMobileApiTest extends TestCase
             ->assertJson(['message' => $lockedMessage]);
         Storage::disk('public')->assertExists($lockedPhoto->file_path_url);
         $this->assertDatabaseHas('foto_dokumentasis', ['id' => $lockedPhoto->id]);
-
-        $otherPhoto = $this->createPhoto($this->otherPk, $this->otherWorker, 'foto/other.jpg', now());
-        $this->withToken($token)->deleteJson('/api/fotos/'.$otherPhoto->id)->assertForbidden();
-        $this->withToken($token)->post('/api/pk/'.$this->otherPk->id.'/fotos', [
-            'foto' => UploadedFile::fake()->image('other-upload.jpg'),
-        ])->assertForbidden();
     }
 
     private function workerToken(): string

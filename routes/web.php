@@ -62,6 +62,9 @@ Route::middleware('auth')->group(function () {
     Route::resource('pk', PkController::class)
         ->only(['show'])
         ->middleware('permission:view pk details');
+    Route::patch('/pk/{pk}/status', [PkController::class, 'updateStatus'])
+        ->name('pk.status')
+        ->middleware('permission:edit pk');
 
     Route::post('/pk/{pk}/foto', [FotoDokumentasiController::class, 'store'])
         ->name('foto.store')

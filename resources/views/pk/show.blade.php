@@ -10,7 +10,14 @@
 
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            @php($isComplete = $pk->status_konstruksi === 'SELESAI_100')
+            @php
+                $isComplete = $pk->status_konstruksi === 'SELESAI_100';
+                $isLocked = $pk->tahapPenagihan?->is_locked ?? false;
+                $canChangePhotos = ! $isComplete && ! $isLocked;
+            @endphp
+            @if (session('success'))
+                <div class="mb-4 p-4 bg-green-100 border border-green-400 text-green-700 rounded">{{ session('success') }}</div>
+            @endif
             <div class="pk-detail-grid">
                 <div class="pk-detail-main">
                     <section class="detail-card">
@@ -26,7 +33,7 @@
                     </section>
 
                     @can('upload foto')
-                        @if (!auth()->user()->hasRole('worker') || !($pk->tahapPenagihan?->is_locked ?? false))
+                        @if ($canChangePhotos)
                         <section class="detail-card">
                             <div class="detail-card-heading">
                                 <div><span class="detail-eyebrow">DOKUMENTASI</span><h3>Upload Foto Dokumentasi Lapangan</h3></div>
@@ -37,6 +44,10 @@
                                 <button type="submit" class="app-action-button">Unggah foto</button>
                             </form>
                         </section>
+                        @else
+                            <p class="detail-card text-sm text-gray-600">
+                                Unggah foto tidak tersedia karena PK sudah selesai atau tahap penagihan dikunci.
+                            </p>
                         @endif
                     @endcan
 
@@ -53,29 +64,18 @@
                                 @foreach ($pk->fotoDokumentasis as $index => $foto)
                                     <article class="photo-card">
                                         <a href="{{ route('foto.view', $foto) }}" target="_blank" rel="noopener noreferrer" class="photo-preview-link">
-                                            <img src="{{ route('foto.view', $foto) }}" alt="Dokumentasi pekerjaan {{ $index + 1 }}" class="photo-thumbnail">
+                                            <img src="{{ route('foto.view', $foto) }}" alt="Foto {{ $index + 1 }} dokumentasi pekerjaan" class="photo-thumbnail">
                                         </a>
                                         <div class="photo-caption">
+                                            <strong>Foto {{ $index + 1 }}</strong>
                                             <strong title="{{ $foto->uploader->nama_lengkap ?? 'Uploader' }}">{{ $foto->uploader->nama_lengkap ?? 'System' }}</strong>
                                             <span>{{ $foto->created_at ? $foto->created_at->format('d/m/Y H:i') : '-' }}</span>
-                                            <span>Status: {{ $foto->status_verifikasi }}</span>
-                                            @can('verify foto')
-                                                <form action="{{ route('foto.verify', $foto) }}" method="POST" class="flex items-center gap-2">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <select name="status_verifikasi" aria-label="Status verifikasi foto">
-                                                        <option value="VALID" {{ $foto->status_verifikasi === 'VALID' ? 'selected' : '' }}>Valid</option>
-                                                        <option value="INVALID" {{ $foto->status_verifikasi === 'INVALID' ? 'selected' : '' }}>Tidak valid</option>
-                                                    </select>
-                                                    <button type="submit" class="photo-delete-button">Verifikasi</button>
-                                                </form>
-                                            @endcan
                                             @can('delete foto')
-                                                @if (auth()->user()->hasRole('admin') || (auth()->user()->hasRole('worker') && $foto->uploader_id === auth()->id() && $pk->worker_id === auth()->id() && !($pk->tahapPenagihan?->is_locked ?? false)))
+                                                @if ($canChangePhotos && (auth()->user()->hasRole('admin') || auth()->user()->hasRole('worker')))
                                                     <form action="{{ route('foto.destroy', $foto) }}" method="POST" onsubmit="return confirm('Hapus foto ini?')">
                                                         @csrf
                                                         @method('DELETE')
-                                                        <button type="submit" class="photo-delete-button">Hapus foto</button>
+                                                        <button type="submit" class="photo-delete-button">Hapus Foto</button>
                                                     </form>
                                                 @endif
                                             @endcan
@@ -105,6 +105,21 @@
                         <span>Status saat ini</span>
                         <strong>{{ $isComplete ? 'Selesai 100%' : 'Dalam proses' }}</strong>
                     </div>
+                    @can('edit pk')
+                        <form action="{{ route('pk.status', $pk) }}" method="POST" class="mt-5 space-y-3">
+                            @csrf
+                            @method('PATCH')
+                            <label for="status_konstruksi" class="block text-sm font-medium text-gray-700">Ubah status konstruksi</label>
+                            <select id="status_konstruksi" name="status_konstruksi" class="block w-full border-gray-300 rounded-md shadow-sm" required>
+                                <option value="PROSES" {{ $pk->status_konstruksi === 'PROSES' ? 'selected' : '' }}>Dalam proses</option>
+                                <option value="SELESAI_100" {{ $pk->status_konstruksi === 'SELESAI_100' ? 'selected' : '' }}>Selesai 100%</option>
+                            </select>
+                            @error('status_konstruksi')
+                                <p class="text-sm text-red-600">{{ $message }}</p>
+                            @enderror
+                            <button type="submit" class="app-action-button">Simpan status</button>
+                        </form>
+                    @endcan
                 </aside>
             </div>
         </div>

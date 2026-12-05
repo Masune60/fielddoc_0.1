@@ -16,11 +16,6 @@ class FotoDokumentasiController extends Controller
 
     public function show(FotoDokumentasi $foto)
     {
-        $user = request()->user();
-        if ($user->hasRole('worker') && $foto->pk->worker_id !== $user->id) {
-            abort(404);
-        }
-
         if (!Storage::disk('public')->exists($foto->file_path_url)) {
             abort(404);
         }
@@ -36,11 +31,9 @@ class FotoDokumentasiController extends Controller
     public function store(Request $request, Pk $pk)
     {
         $user = $request->user();
-        if ($user->hasRole('worker') && $pk->worker_id !== $user->id) {
-            abort(404);
-        }
-        if ($user->hasRole('worker') && $pk->tahapPenagihan?->is_locked) {
-            abort(403, 'Tahap Penagihan sudah dikunci.');
+        $pk->loadMissing('tahapPenagihan');
+        if ($this->photoChangesBlocked($pk)) {
+            abort(403, 'Foto tidak dapat diubah karena PK selesai atau tahap penagihan dikunci.');
         }
 
         $request->validate([
@@ -62,7 +55,7 @@ class FotoDokumentasiController extends Controller
         ]);
 
         $msg = ($metadata['latitude'] !== null && $metadata['longitude'] !== null)
-            ? 'Foto dengan koordinat GPS berhasil diunggah dan menunggu verifikasi.'
+            ? 'Foto dengan koordinat GPS berhasil diunggah.'
             : 'Foto berhasil diunggah, tetapi koordinat GPS tidak ditemukan dalam metadata foto.';
 
         return redirect()->back()->with('success', $msg);
@@ -71,18 +64,14 @@ class FotoDokumentasiController extends Controller
     public function destroy(Request $request, FotoDokumentasi $foto)
     {
         $user = $request->user();
-        if (! $user->hasRole('admin')) {
-            if (
-                ! $user->hasRole('worker')
-                || $foto->uploader_id !== $user->id
-                || $foto->pk->worker_id !== $user->id
-            ) {
-                abort(403);
-            }
+        $pk = $foto->pk()->with('tahapPenagihan')->firstOrFail();
 
-            if ($foto->pk->tahapPenagihan?->is_locked) {
-                abort(403, 'Tahap Penagihan sudah dikunci.');
-            }
+        if (! $user->hasRole('admin') && ! $user->hasRole('worker')) {
+            abort(403);
+        }
+
+        if ($this->photoChangesBlocked($pk)) {
+            abort(403, 'Foto tidak dapat diubah karena PK selesai atau tahap penagihan dikunci.');
         }
 
         if (Storage::disk('public')->exists($foto->file_path_url)) {
@@ -93,8 +82,19 @@ class FotoDokumentasiController extends Controller
         return redirect()->back()->with('success', 'Foto dokumentasi berhasil dihapus.');
     }
 
+    private function photoChangesBlocked(Pk $pk): bool
+    {
+        return $pk->status_konstruksi === 'SELESAI_100'
+            || (bool) ($pk->tahapPenagihan?->is_locked ?? false);
+    }
+
     public function verify(Request $request, FotoDokumentasi $foto)
     {
+        $pk = $foto->pk()->with('tahapPenagihan')->firstOrFail();
+        if ($this->photoChangesBlocked($pk)) {
+            abort(403, 'Foto tidak dapat diubah karena PK selesai atau tahap penagihan dikunci.');
+        }
+
         $data = $request->validate([
             'status_verifikasi' => ['required', 'in:VALID,INVALID'],
         ]);

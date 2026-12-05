@@ -158,7 +158,43 @@ class RoleAccessControlTest extends TestCase
         $this->assertDatabaseMissing('krs', ['id' => $newKr->id]);
     }
 
-    public function test_supervisor_can_manage_pks_assign_workers_lock_stages_and_verify_photos(): void
+    public function test_admin_can_change_pk_construction_status_from_detail_endpoint(): void
+    {
+        $this->actingAs($this->admin);
+
+        $this->get(route('pk.show', $this->pk))->assertOk()->assertSee('Ubah status konstruksi');
+        $this->patch(route('pk.status', $this->pk), ['status_konstruksi' => 'SELESAI_100'])
+            ->assertRedirect(route('pk.show', $this->pk));
+        $this->assertDatabaseHas('pks', [
+            'id' => $this->pk->id,
+            'status_konstruksi' => 'SELESAI_100',
+        ]);
+        $this->get(route('pk.show', $this->pk))
+            ->assertOk()
+            ->assertSee('Status: Selesai 100%')
+            ->assertSee('Pekerjaan telah selesai')
+            ->assertDontSee('Upload Foto Dokumentasi Lapangan')
+            ->assertDontSee('Hapus Foto');
+        $this->post(route('foto.store', $this->pk), [])->assertForbidden();
+        $this->delete(route('foto.destroy', $this->foto))->assertForbidden();
+        $this->patch(route('foto.verify', $this->foto), ['status_verifikasi' => 'VALID'])->assertForbidden();
+
+        $this->patch(route('pk.status', $this->pk), ['status_konstruksi' => 'PROSES'])
+            ->assertRedirect(route('pk.show', $this->pk));
+        $this->assertDatabaseHas('pks', [
+            'id' => $this->pk->id,
+            'status_konstruksi' => 'PROSES',
+        ]);
+        $this->get(route('pk.show', $this->pk))
+            ->assertOk()
+            ->assertSee('Status: Dalam proses')
+            ->assertSee('Pekerjaan sedang berjalan');
+
+        $this->patch(route('pk.status', $this->pk), ['status_konstruksi' => 'INVALID'])
+            ->assertSessionHasErrors('status_konstruksi');
+    }
+
+    public function test_supervisor_can_manage_pks_and_verify_photos(): void
     {
         $this->actingAs($this->supervisor);
 
@@ -170,8 +206,11 @@ class RoleAccessControlTest extends TestCase
             ->assertOk()
             ->assertSee('KR-TEST')
             ->assertDontSee(route('kr.edit', $this->kr));
-        $this->get(route('pk.create'))->assertOk()->assertSee('worker_id');
-        $this->get(route('pk.edit', $this->pk))->assertOk()->assertSee('worker_id');
+        $this->get(route('pk.create'))->assertOk()->assertDontSee('worker_id');
+        $this->get(route('pk.edit', $this->pk))
+            ->assertOk()
+            ->assertDontSee('worker_id')
+            ->assertDontSee('status_konstruksi');
         $this->get(route('tahap.index'))->assertOk()->assertSee('Lock');
 
         $this->post(route('pk.store'), [
@@ -184,7 +223,20 @@ class RoleAccessControlTest extends TestCase
         ])->assertRedirect();
         $this->assertDatabaseHas('pks', [
             'nomor_pk' => 'PK-ASSIGNED',
-            'worker_id' => $this->otherWorker->id,
+            'worker_id' => null,
+            'status_konstruksi' => 'PROSES',
+        ]);
+        $this->patch(route('foto.verify', $this->foto), ['status_verifikasi' => 'VALID'])
+            ->assertRedirect();
+        $this->assertDatabaseHas('foto_dokumentasis', [
+            'id' => $this->foto->id,
+            'status_verifikasi' => 'VALID',
+        ]);
+        $this->patch(route('pk.status', $this->pk), ['status_konstruksi' => 'SELESAI_100'])
+            ->assertRedirect(route('pk.show', $this->pk));
+        $this->assertDatabaseHas('pks', [
+            'id' => $this->pk->id,
+            'status_konstruksi' => 'SELESAI_100',
         ]);
 
         $this->patch(route('tahap.lock', $this->tahap), ['is_locked' => true])
@@ -194,20 +246,14 @@ class RoleAccessControlTest extends TestCase
             'is_locked' => true,
         ]);
 
-        $this->patch(route('foto.verify', $this->foto), ['status_verifikasi' => 'VALID'])
-            ->assertRedirect();
-        $this->assertDatabaseHas('foto_dokumentasis', [
-            'id' => $this->foto->id,
-            'status_verifikasi' => 'VALID',
-        ]);
-
         $this->get(route('kr.create'))->assertForbidden();
         $this->get(route('kr.edit', $this->kr))->assertForbidden();
         $this->put(route('khs.update', $this->khs), [])->assertForbidden();
         $this->post(route('foto.store', $this->pk), [])->assertForbidden();
+        $this->patch(route('foto.verify', $this->foto), ['status_verifikasi' => 'INVALID'])->assertForbidden();
     }
 
-    public function test_worker_can_only_view_assigned_pks_and_upload_or_delete_while_unlocked(): void
+    public function test_worker_can_view_all_pks_and_upload_or_delete_photos_while_unlocked(): void
     {
         Storage::fake('public');
         Storage::disk('public')->put($this->foto->file_path_url, 'test image');
@@ -227,19 +273,48 @@ class RoleAccessControlTest extends TestCase
         $this->get(route('pk.index'))
             ->assertOk()
             ->assertSee('PK-TEST')
-            ->assertDontSee('PK-OTHER');
+            ->assertSee('PK-OTHER');
         $this->get(route('pk.show', $this->pk))->assertOk();
-        $this->get(route('pk.show', $otherPk))->assertNotFound();
+        $this->get(route('pk.show', $otherPk))->assertOk();
+        $this->patch(route('pk.status', $otherPk), ['status_konstruksi' => 'SELESAI_100'])
+            ->assertForbidden();
 
-        $upload = UploadedFile::fake()->image('lapangan.jpg');
-        $this->post(route('foto.store', $this->pk), ['foto' => $upload])
+        $this->post(route('foto.store', $otherPk), ['foto' => UploadedFile::fake()->image('lapangan.jpg')])
             ->assertRedirect();
-        $uploadedFoto = FotoDokumentasi::where('uploader_id', $this->worker->id)
+        $uploadedFoto = FotoDokumentasi::where('pk_id', $otherPk->id)
             ->latest('id')
             ->firstOrFail();
 
         $this->delete(route('foto.destroy', $uploadedFoto))->assertRedirect();
         $this->assertDatabaseMissing('foto_dokumentasis', ['id' => $uploadedFoto->id]);
+        $otherWorkersPhoto = FotoDokumentasi::create([
+            'pk_id' => $otherPk->id,
+            'uploader_id' => $this->otherWorker->id,
+            'file_path_url' => 'foto_dokumentasi/other-worker.jpg',
+            'status_verifikasi' => 'PENDING',
+        ]);
+        Storage::disk('public')->put($otherWorkersPhoto->file_path_url, 'test image');
+        $this->get(route('foto.view', $otherWorkersPhoto))->assertOk();
+        $this->delete(route('foto.destroy', $otherWorkersPhoto))->assertRedirect();
+        $this->assertDatabaseMissing('foto_dokumentasis', ['id' => $otherWorkersPhoto->id]);
+
+        $completedPk = Pk::create([
+            'tahap_id' => $this->tahap->id,
+            'worker_id' => $this->otherWorker->id,
+            'nomor_pk' => 'PK-SELESAI',
+            'nama_pekerjaan' => 'Pekerjaan selesai',
+            'nilai_pekerjaan' => 1000,
+            'status_konstruksi' => 'SELESAI_100',
+        ]);
+        $completedPhoto = FotoDokumentasi::create([
+            'pk_id' => $completedPk->id,
+            'uploader_id' => $this->otherWorker->id,
+            'file_path_url' => 'foto_dokumentasi/completed.jpg',
+            'status_verifikasi' => 'PENDING',
+        ]);
+        $this->post(route('foto.store', $completedPk), ['foto' => UploadedFile::fake()->image('completed.jpg')])
+            ->assertForbidden();
+        $this->delete(route('foto.destroy', $completedPhoto))->assertForbidden();
 
         $this->tahap->update(['is_locked' => true]);
         $this->post(route('foto.store', $this->pk), ['foto' => UploadedFile::fake()->image('locked.jpg')])

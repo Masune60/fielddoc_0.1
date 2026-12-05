@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Kr;
 use App\Models\Pk;
 use App\Models\TahapPenagihan;
-use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -32,13 +31,13 @@ class DashboardController extends Controller
         if ($canViewPk) {
             $metrics[] = [
                 'label' => 'PK Dalam Proses',
-                'value' => $this->pksFor($user)->where('status_konstruksi', 'PROSES')->count(),
+                'value' => Pk::where('status_konstruksi', 'PROSES')->count(),
                 'href' => route('pk.index'),
                 'color' => 'stat-amber',
             ];
             $metrics[] = [
                 'label' => 'PK Selesai 100%',
-                'value' => $this->pksFor($user)->where('status_konstruksi', 'SELESAI_100')->count(),
+                'value' => Pk::where('status_konstruksi', 'SELESAI_100')->count(),
                 'href' => route('pk.index'),
                 'color' => 'stat-green',
             ];
@@ -73,12 +72,4 @@ class DashboardController extends Controller
         ]);
     }
 
-    private function pksFor(User $user): Builder
-    {
-        $query = Pk::query();
-
-        return $user->hasRole('worker')
-            ? $query->where('worker_id', $user->id)
-            : $query;
-    }
 }

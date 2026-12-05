@@ -18,11 +18,8 @@ class WorkerFotoController extends Controller
 
     public function store(Request $request, Pk $pk): JsonResponse
     {
-        if ((int) $pk->worker_id !== (int) $request->user()->id) {
-            return response()->json(['message' => 'Akses ditolak.'], 403);
-        }
-
-        if ($pk->tahapPenagihan?->is_locked) {
+        $pk->loadMissing('tahapPenagihan');
+        if ($this->photoChangesBlocked($pk)) {
             return $this->lockedResponse();
         }
 
@@ -65,11 +62,8 @@ class WorkerFotoController extends Controller
     public function destroy(Request $request, FotoDokumentasi $foto): JsonResponse
     {
         $pk = $foto->pk;
-        if ((int) $pk->worker_id !== (int) $request->user()->id) {
-            return response()->json(['message' => 'Akses ditolak.'], 403);
-        }
-
-        if ($pk->tahapPenagihan?->is_locked) {
+        $pk->loadMissing('tahapPenagihan');
+        if ($this->photoChangesBlocked($pk)) {
             return $this->lockedResponse();
         }
 
@@ -86,7 +80,13 @@ class WorkerFotoController extends Controller
     private function lockedResponse(): JsonResponse
     {
         return response()->json([
-            'message' => 'Tahap penagihan sudah dikunci, foto tidak dapat diubah.',
+            'message' => 'Foto tidak dapat diubah karena PK selesai atau tahap penagihan dikunci.',
         ], 403);
+    }
+
+    private function photoChangesBlocked(Pk $pk): bool
+    {
+        return $pk->status_konstruksi === 'SELESAI_100'
+            || (bool) ($pk->tahapPenagihan?->is_locked ?? false);
     }
 }

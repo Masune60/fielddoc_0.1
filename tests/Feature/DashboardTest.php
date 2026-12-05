@@ -108,6 +108,30 @@ class DashboardTest extends TestCase
             ->assertDontSee('Tambah KHS');
     }
 
+    public function test_worker_dashboard_counts_pks_assigned_to_any_worker(): void
+    {
+        $otherWorker = User::factory()->create();
+        $otherWorker->assignRole('worker');
+        Pk::create([
+            'tahap_id' => TahapPenagihan::where('nomor_tahap', 'Tahap Draft')->value('id'),
+            'worker_id' => $otherWorker->id,
+            'nomor_pk' => 'PK-DASHBOARD-OTHER-WORKER',
+            'nama_pekerjaan' => 'Pekerjaan worker lain',
+            'nilai_pekerjaan' => 1000,
+            'status_konstruksi' => 'PROSES',
+        ]);
+
+        $this->actingAs($this->worker)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertViewHas('metrics', function ($metrics): bool {
+                $this->assertSame(2, $metrics[0]['value']);
+                $this->assertSame(1, $metrics[1]['value']);
+
+                return true;
+            });
+    }
+
     public function test_supervisor_dashboard_has_read_only_kr_metrics(): void
     {
         $this->actingAs($this->supervisor)

@@ -21,20 +21,6 @@
                         </select>
                     </div>
 
-                    @can('assign worker')
-                        <div>
-                            <x-input-label for="worker_id" value="Petugas Lapangan" />
-                            <select id="worker_id" name="worker_id" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm">
-                                <option value="">-- Belum ditugaskan --</option>
-                                @foreach ($workers as $worker)
-                                    <option value="{{ $worker->id }}" {{ old('worker_id', $pk->worker_id) == $worker->id ? 'selected' : '' }}>
-                                        {{ $worker->nama_lengkap }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endcan
-
                     <div>
                         <x-input-label for="nomor_pk" value="Nomor PK / SPK" />
                         <x-text-input id="nomor_pk" class="block mt-1 w-full" type="text" name="nomor_pk" :value="old('nomor_pk', $pk->nomor_pk)" required />
@@ -73,14 +59,6 @@
         }
     });
 </script>
-
-                    <div>
-                        <x-input-label for="status_konstruksi" value="Status Konstruksi Fisik" />
-                        <select id="status_konstruksi" name="status_konstruksi" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm">
-                            <option value="PROSES" {{ $pk->status_konstruksi === 'PROSES' ? 'selected' : '' }}>DALAM PROSES</option>
-                            <option value="SELESAI_100" {{ $pk->status_konstruksi === 'SELESAI_100' ? 'selected' : '' }}>SELESAI 100%</option>
-                        </select>
-                    </div>
 
                     <div class="flex justify-end gap-2 pt-4">
                         <a href="{{ route('pk.index') }}" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md text-sm">Batal</a>
