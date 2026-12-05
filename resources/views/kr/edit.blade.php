@@ -10,8 +10,9 @@
                     @csrf
                     @method('PUT')
                     <div>
-                        <x-input-label for="khs_id" value="Pilih Payung Hukum (KHS)" />
+                        <x-input-label for="khs_id" value="KHS Induk" />
                         <select id="khs_id" name="khs_id" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm" required>
+                            <option value="">Pilih KHS Induk</option>
                             @foreach ($khsList as $khs)
                                 <option value="{{ $khs->id }}" {{ old('khs_id', $kr->khs_id) == $khs->id ? 'selected' : '' }}>{{ $khs->nomor_khs }} - {{ $khs->judul_kontrak }}</option>
                             @endforeach
@@ -34,7 +35,7 @@
                         <textarea id="standar_material" name="standar_material" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm" rows="2">{{ old('standar_material', $kr->standar_material) }}</textarea>
                     </div>
                     <div class="flex justify-end gap-2 pt-4">
-                        <a href="{{ route('khs.show', $kr->khs_id) }}" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md text-sm">Batal</a>
+                        <a href="{{ route('kr.show', $kr) }}" class="px-4 py-2 bg-gray-300 text-gray-700 rounded-md text-sm">Batal</a>
                         <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm hover:bg-indigo-700">Update KR</button>
                     </div>
                 </form>

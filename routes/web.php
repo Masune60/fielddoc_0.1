@@ -36,6 +36,9 @@ Route::middleware('auth')->group(function () {
     Route::resource('kr', KrController::class)
         ->except(['index', 'show'])
         ->middleware('permission:manage kr');
+    Route::resource('kr', KrController::class)
+        ->only(['index', 'show'])
+        ->middleware('permission:view kr');
 
     Route::resource('tahap', TahapPenagihanController::class)
         ->only(['create', 'store', 'edit', 'update', 'destroy'])

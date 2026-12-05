@@ -19,6 +19,7 @@ class DashboardTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+    private User $supervisor;
     private User $worker;
 
     protected function setUp(): void
@@ -30,6 +31,7 @@ class DashboardTest extends TestCase
         $this->seed(UserSeeder::class);
 
         $this->admin = User::where('email', 'admin@fielddoc.test')->firstOrFail();
+        $this->supervisor = User::where('email', 'supervisor@fielddoc.test')->firstOrFail();
         $this->worker = User::where('email', 'worker@fielddoc.test')->firstOrFail();
 
         $khs = Khs::create([
@@ -74,18 +76,22 @@ class DashboardTest extends TestCase
         ]);
     }
 
-    public function test_admin_sees_live_dashboard_totals_statuses_and_recent_activity(): void
+    public function test_admin_sees_minimal_dashboard_metrics_and_add_kr_shortcut(): void
     {
         $this->actingAs($this->admin)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Total PK / SPK terdaftar')
-            ->assertSee('Pekerjaan dalam proses')
-            ->assertSee('Pekerjaan selesai 100%')
-            ->assertSee('PK-DASHBOARD-1')
-            ->assertSee('Tahap Draft')
-            ->assertSee('Status penagihan')
-            ->assertSee('Menunggu verifikasi');
+            ->assertSee('Total KR Aktif')
+            ->assertSee('PK Dalam Proses')
+            ->assertSee('PK Selesai 100%')
+            ->assertSee('Tahap Penagihan Berjalan')
+            ->assertSee('+ Tambah KR')
+            ->assertSee(route('kr.index'), false)
+            ->assertDontSee('Tambah KHS')
+            ->assertDontSee('Aktivitas pekerjaan')
+            ->assertDontSee('Status penagihan')
+            ->assertDontSee('Aktivitas terbaru')
+            ->assertDontSee('Foto menunggu verifikasi');
     }
 
     public function test_worker_dashboard_only_includes_modules_allowed_by_their_role(): void
@@ -93,9 +99,26 @@ class DashboardTest extends TestCase
         $this->actingAs($this->worker)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('PK-DASHBOARD-1')
-            ->assertSee('Status pekerjaan')
-            ->assertDontSee('Tahap penagihan')
-            ->assertDontSee('Tahap Draft');
+            ->assertSee('PK Dalam Proses')
+            ->assertSee('PK Selesai 100%')
+            ->assertDontSee('Total KR Aktif')
+            ->assertDontSee('Tahap Penagihan Berjalan')
+            ->assertDontSee('+ Tambah KR')
+            ->assertDontSee(route('kr.index'), false)
+            ->assertDontSee('Tambah KHS');
+    }
+
+    public function test_supervisor_dashboard_has_read_only_kr_metrics(): void
+    {
+        $this->actingAs($this->supervisor)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Total KR Aktif')
+            ->assertSee('PK Dalam Proses')
+            ->assertSee('PK Selesai 100%')
+            ->assertSee('Tahap Penagihan Berjalan')
+            ->assertSee(route('kr.index'), false)
+            ->assertDontSee('+ Tambah KR')
+            ->assertDontSee('Tambah KHS');
     }
 }

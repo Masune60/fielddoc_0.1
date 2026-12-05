@@ -16,18 +16,24 @@
         <span class="app-nav-label">MENU UTAMA</span>
         <a href="{{ route('dashboard') }}" class="app-nav-link {{ request()->routeIs('dashboard') ? 'is-active' : '' }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4h6v7H4V4Zm10 0h6v4h-6V4ZM14 12h6v8h-6v-8ZM4 15h6v5H4v-5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-            <span>Dasbor</span>
+            <span>Dashboard</span>
         </a>
         @can('view pk')
             <a href="{{ route('pk.index') }}" class="app-nav-link {{ request()->routeIs('pk.*') ? 'is-active' : '' }}" @if (request()->routeIs('pk.*')) aria-current="page" @endif>
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m4.5 7.75 7.5 4.5 7.5-4.5M12 12.5V21" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
-                <span>Daftar PK / SPK</span>
+                <span>Daftar PK</span>
+            </a>
+        @endcan
+        @can('view kr')
+            <a href="{{ route('kr.index') }}" class="app-nav-link {{ request()->routeIs('kr.*') ? 'is-active' : '' }}" @if (request()->routeIs('kr.*')) aria-current="page" @endif>
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8m-8 4h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>KR (Kontrak Rinci)</span>
             </a>
         @endcan
         @can('view tahap')
             <a href="{{ route('tahap.index') }}" class="app-nav-link {{ request()->routeIs('tahap.*') ? 'is-active' : '' }}" @if (request()->routeIs('tahap.*')) aria-current="page" @endif>
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3.75h7l5 5v11.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 4v5h5M9 13h6m-6 4h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span>Tahap penagihan</span>
+                <span>Tahap Penagihan</span>
             </a>
         @endcan
 

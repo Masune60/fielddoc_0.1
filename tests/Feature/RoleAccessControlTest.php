@@ -127,6 +127,37 @@ class RoleAccessControlTest extends TestCase
         $this->assertTrue($this->worker->fresh()->hasRole('worker'));
     }
 
+    public function test_admin_can_manage_standalone_kr_records(): void
+    {
+        $this->actingAs($this->admin);
+
+        $this->get(route('kr.index'))->assertOk()->assertSee('KR-TEST');
+        $this->get(route('kr.show', $this->kr))->assertOk()->assertSee('Tahap Test');
+        $this->get(route('kr.create'))->assertOk()->assertSee('KHS Induk');
+        $this->get(route('kr.edit', $this->kr))->assertOk();
+
+        $response = $this->post(route('kr.store'), [
+            'khs_id' => $this->khs->id,
+            'nomor_kr' => 'KR-BARU',
+            'spesifikasi_teknis' => 'Spesifikasi baru',
+        ]);
+
+        $newKr = Kr::where('nomor_kr', 'KR-BARU')->firstOrFail();
+        $response->assertRedirect(route('kr.show', $newKr));
+        $this->put(route('kr.update', $newKr), [
+            'khs_id' => $this->khs->id,
+            'nomor_kr' => 'KR-DIPERBARUI',
+            'spesifikasi_teknis' => 'Spesifikasi diperbarui',
+        ])->assertRedirect(route('kr.show', $newKr));
+        $this->assertDatabaseHas('krs', [
+            'id' => $newKr->id,
+            'nomor_kr' => 'KR-DIPERBARUI',
+        ]);
+
+        $this->delete(route('kr.destroy', $newKr))->assertRedirect(route('kr.index'));
+        $this->assertDatabaseMissing('krs', ['id' => $newKr->id]);
+    }
+
     public function test_supervisor_can_manage_pks_assign_workers_lock_stages_and_verify_photos(): void
     {
         $this->actingAs($this->supervisor);
@@ -134,6 +165,11 @@ class RoleAccessControlTest extends TestCase
         $this->get(route('khs.index'))->assertOk();
         $this->get(route('khs.show', $this->khs))->assertOk();
         $this->get(route('pk.index'))->assertOk();
+        $this->get(route('kr.index'))->assertOk()->assertSee('KR-TEST')->assertDontSee('+ Tambah KR');
+        $this->get(route('kr.show', $this->kr))
+            ->assertOk()
+            ->assertSee('KR-TEST')
+            ->assertDontSee(route('kr.edit', $this->kr));
         $this->get(route('pk.create'))->assertOk()->assertSee('worker_id');
         $this->get(route('pk.edit', $this->pk))->assertOk()->assertSee('worker_id');
         $this->get(route('tahap.index'))->assertOk()->assertSee('Lock');
@@ -187,8 +223,7 @@ class RoleAccessControlTest extends TestCase
         $this->actingAs($this->worker);
         $this->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('PK-TEST')
-            ->assertDontSee('PK-OTHER');
+            ->assertSee('PK Dalam Proses');
         $this->get(route('pk.index'))
             ->assertOk()
             ->assertSee('PK-TEST')
@@ -215,6 +250,8 @@ class RoleAccessControlTest extends TestCase
         $this->get(route('pk.edit', $this->pk))->assertForbidden();
         $this->get(route('khs.index'))->assertForbidden();
         $this->get(route('tahap.index'))->assertForbidden();
+        $this->get(route('kr.index'))->assertForbidden();
+        $this->get(route('kr.show', $this->kr))->assertForbidden();
         $this->patch(route('foto.verify', $this->foto), ['status_verifikasi' => 'VALID'])
             ->assertForbidden();
     }
